@@ -69,6 +69,13 @@ its `uniref100.KO.1` DIAMOND database, NCBI Datasets API v2 and E-utilities
 `<set>.markers.tsv`), each set's `genome_topology.tsv`, the post-R232 picks
 and their GTDB lineages.
 
+## Report backup
+
+`report/` is a copy of the write-up as built for cryomics.org: the whole `site/reports/closed-genome-markers/`
+folder of the site's repository (the page, `report.json` and the data and images it loads). It is refreshed
+whenever the report changes. The page needs the site's shared `/assets/` styles and script to render, so read
+it at https://cryomics.org/reports/closed-genome-markers/.
+
 ## Licence
 
 MIT

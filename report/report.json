@@ -1,0 +1,29 @@
+{
+  "slug": "closed-genome-markers",
+  "title": "Where marker genes and CheckM2 go wrong on closed genomes",
+  "dek": "We ran GTDB-Tk's marker search and CheckM2 on 15,481 closed bacterial and archaeal genomes, where the right answer is known, to see which genes and which lineages throw them off.",
+  "summary": "A closed, circular genome should score 100% complete and 0% contaminated, with every single-copy marker present once. Across 10,737 closed GTDB species representatives and 4,744 closed genomes released after GTDB R232, only 6–7% have every GTDB-Tk marker exactly once, and CheckM2 calls about two-thirds of them complete and clean. The errors concentrate in reduced genomes, in a handful of markers, and in genomes CheckM2 scores with its general model.",
+  "status": "draft",
+  "published": null,
+  "updated": null,
+  "authors": [
+    {"name": "R. Eric Collins", "url": "https://cryomics.org/people.html", "affil": [1]}
+  ],
+  "affiliations": ["Cryomics Lab, University of Manitoba"],
+  "ai": {
+    "tools": ["Claude Opus 5.5"],
+    "role": "selected the genomes, ran CheckM2 and GTDB-Tk, and drafted the analysis code, text and figures from the results",
+    "reviewed_by": ["R. Eric Collins"],
+    "reviewed": "2026-12-04"
+  },
+  "code": "https://github.com/Cryomics-Lab/reports-closed-genome-markers/tree/b9de4dd",
+  "data": [
+    {"label": "GTDB release 232", "url": "https://data.gtdb.ecogenomic.org/releases/release232/"},
+    {"label": "NCBI complete genomes", "url": "https://www.ncbi.nlm.nih.gov/datasets/genome/"},
+    {"label": "Per-genome results", "url": "https://github.com/Cryomics-Lab/reports-closed-genome-markers/tree/main/results"}
+  ],
+  "doi": null,
+  "thumbnail": "img/thumb.png",
+  "tags": ["genome quality", "GTDB", "CheckM2", "marker genes", "methods"],
+  "changelog": []
+}

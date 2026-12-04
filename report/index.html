@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- r:head -->
+<title>Where marker genes and CheckM2 go wrong on closed genomes — Cryomics Lab</title>
+<meta name="description" content="A closed, circular genome should score 100% complete and 0% contaminated, with every single-copy marker present once. Across 10,737 closed GTDB species representatives and 4,744 closed genomes released after GTDB R232, only 6–7% have every GTDB-Tk marker exactly once, and CheckM2 calls about two-thirds of them complete and clean. The errors concentrate in reduced genomes, in a handful of markers, and in genomes CheckM2 scores with its general model.">
+<link rel="canonical" href="https://cryomics.org/reports/closed-genome-markers/">
+<meta name="author" content="R. Eric Collins">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Where marker genes and CheckM2 go wrong on closed genomes">
+<meta property="og:description" content="A closed, circular genome should score 100% complete and 0% contaminated, with every single-copy marker present once. Across 10,737 closed GTDB species representatives and 4,744 closed genomes released after GTDB R232, only 6–7% have every GTDB-Tk marker exactly once, and CheckM2 calls about two-thirds of them complete and clean. The errors concentrate in reduced genomes, in a handful of markers, and in genomes CheckM2 scores with its general model.">
+<meta property="og:url" content="https://cryomics.org/reports/closed-genome-markers/">
+<meta property="og:image" content="https://cryomics.org/reports/closed-genome-markers/img/thumb.png">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/assets/css/style.css?v=20261204d">
+<link rel="stylesheet" href="/assets/css/report.css?v=20261204d">
+<link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+<!-- /r:head -->
+<style>
+  /* report-specific styles */
+  .seg{display:inline-flex;gap:0;border:1px solid var(--line);border-radius:999px;overflow:hidden;vertical-align:middle}
+  .seg label{padding:.2rem .7rem;cursor:pointer;font-size:.85rem;margin:0}
+  .seg input{position:absolute;opacity:0;pointer-events:none}
+  .seg label:has(input:checked){background:var(--paper-2);font-weight:600}
+  .seg label:has(input:focus-visible){outline:2px solid var(--cyan);outline-offset:-2px}
+  .r-fig-ctl .grp{display:inline-flex;align-items:center;gap:.4rem;margin:0 1.2rem .4rem 0;font-size:.85rem;color:var(--muted)}
+  .heat-wrap{overflow-x:auto}
+  table.r-plain{border-collapse:collapse;font-size:.85rem;width:100%;margin:0 0 1.2rem}
+  table.r-plain th,table.r-plain td{border-bottom:1px solid var(--line);padding:.3rem .4rem;text-align:left;vertical-align:top}
+  table.r-plain td.n{text-align:right;font-variant-numeric:tabular-nums}
+  .tbl-wrap{overflow-x:auto}
+</style>
+</head>
+<body class="report">
+<!-- r:nav -->
+<nav class="nav"><div class="nav-in">
+  <a class="brand" href="/">Cryomics Lab</a>
+  <a href="/people.html">People</a>
+  <a href="/projects/">Projects</a>
+  <a href="/publications.html">Publications</a>
+  <a href="/data/">Data</a>
+  <a href="/code/">Code</a>
+  <a href="/reports/">Reports</a>
+  <a href="/outreach/">Outreach</a>
+  <a href="/photos/">Photos</a>
+  <a href="/archives/" class="hide-sm">Archive</a>
+</div></nav>
+<!-- /r:nav -->
+<main>
+<!-- r:title -->
+<header class="r-head">
+<p class="eyebrow"><a href="/reports/">Reports</a><span class="r-status draft">draft</span></p>
+<h1>Where marker genes and CheckM2 go wrong on closed genomes</h1>
+<p class="r-dek">We ran GTDB-Tk&#x27;s marker search and CheckM2 on 15,481 closed bacterial and archaeal genomes, where the right answer is known, to see which genes and which lineages throw them off.</p>
+<div class="r-byline"><div><h4>Authors</h4><p><a href="https://cryomics.org/people.html">R. Eric Collins</a></p></div><div><h4>Affiliations</h4><p>Cryomics Lab, University of Manitoba</p></div><div><h4>Published</h4><p>unpublished draft</p></div><div><h4>Code &amp; data</h4><p><a href="https://github.com/Cryomics-Lab/reports-closed-genome-markers/tree/b9de4dd">Code</a><br><a href="https://data.gtdb.ecogenomic.org/releases/release232/">GTDB release 232</a><br><a href="https://www.ncbi.nlm.nih.gov/datasets/genome/">NCBI complete genomes</a><br><a href="https://github.com/Cryomics-Lab/reports-closed-genome-markers/tree/main/results">Per-genome results</a></p></div></div>
+<p class="r-ai"><strong>How this was made.</strong> Claude Opus 5.5 selected the genomes, ran CheckM2 and GTDB-Tk, and drafted the analysis code, text and figures from the results. Reviewed for accuracy by R. Eric Collins (2026-12-04).</p>
+</header>
+<!-- /r:title -->
+
+<article class="r-body">
+  <nav class="r-toc"></nav>
+
+  <div class="r-key">
+    <h4>Key findings</h4>
+    <ul>
+      <li>Of 10,737 closed GTDB species representatives, only 6.7% have every GTDB-Tk marker gene exactly once: 54.8%
+      lack at least one marker and 83.4% have at least one in several copies.</li>
+      <li>CheckM2 calls 63.8% of the same genomes complete and clean (completeness ≥ 99%, contamination ≤ 1%);
+      6.1% fall below 95% completeness and 11.8% exceed 2% contamination.</li>
+      <li>The model CheckM2 picks matters more than anything else we measured: genomes scored with its general model
+      are below 95% completeness 15.9% of the time, against 3.3% with its specific model.</li>
+      <li>Missing markers pile up in reduced genomes: closed <i>Patescibacteriota</i> genomes lack 24.7% of the
+      bacterial markers on average, yet CheckM2 puts them at 97.7% complete.</li>
+      <li>GTDB-Tk's alignment drops a marker found in differing copies as if it were missing, so 10.1% of
+      closed genomes lose more than a tenth of their markers from the tree.</li>
+    </ul>
+  </div>
+
+  <h2 id="introduction">Introduction</h2>
+  <p>Almost every genome-resolved study of microbial communities runs two tools on each genome it recovers.
+  GTDB-Tk finds a set of single-copy marker genes, aligns them and places the genome in the Genome Taxonomy
+  Database <cite data-ref="chaumeil2022,parks2022"></cite>. CheckM2 estimates how complete the genome is and how
+  much of it comes from other organisms <cite data-ref="chklovski2023"></cite>. The numbers CheckM2 reports decide
+  whether a metagenome-assembled genome is called high or medium quality <cite data-ref="bowers2017"></cite>, and
+  the markers GTDB-Tk finds decide where it lands in the tree.</p>
+  <p>Both tools are usually judged on genomes made worse on purpose: complete genomes cut into fragments, or mixed
+  with pieces of other genomes. We asked the simpler question first. On genomes that are already right, closed into
+  circular chromosomes with nothing added, where do the tools fail to say so? A closed genome should have each of
+  GTDB's 120 bacterial (bac120) or 53 archaeal (ar53) markers <cite data-ref="parks2018,rinke2021"></cite> exactly
+  once, and CheckM2 should report 100% completeness and 0% contamination. Every departure from that is an error of
+  the tool or its marker set, not of the genome<span class="r-fn">Strictly, an error of the tool on that genome. A
+  circular sequence can still carry assembly errors; we come back to this in the Discussion.</span>.</p>
+  <p>We scored two sets of genomes. The first is the <b>best case</b>: the 10,737 GTDB release 232 (R232) species
+  representatives whose NCBI assembly is a complete genome and whose largest sequence is circular. GTDB built its
+  marker sets from genomes like these, and CheckM2 was trained on reference genomes of the same kind. The second is
+  <b>held out</b>: 4,744 closed genomes deposited in GenBank after R232's NCBI cutoff (4 September 2025), one per
+  species, that neither tool has seen. We ran only the marker steps of GTDB-Tk (<code>identify</code> and
+  <code>align</code>) and classified nothing.</p>
+  <aside class="r-side">"Closed" here means NCBI lists the genome's largest sequence as circular. 8,035 of the
+  10,737 representatives are a single circular sequence; the rest carry extra chromosomes or plasmids.</aside>
+
+  <h2 id="how-often">Few closed genomes get a perfect score</h2>
+  <p>Neither tool reports a closed genome as perfect most of the time (<a data-fig="fig-dist"></a>). Among the
+  representatives, 54.8% lack at least one marker, 15.9% lack more than five, and 83.4% have at least one marker in
+  several copies; just 716 (6.7%) have every marker exactly once. CheckM2 does better on its own terms: 63.8% come
+  out at ≥ 99% completeness and ≤ 1% contamination, and the errors it does make are mostly small. Below 95%
+  completeness are 6.1% of genomes and below 90%, 1.8%; above 2% contamination, 11.8%, and above 5%, 2.4%.</p>
+  <p>The held-out genomes look no worse. Fewer of them lack markers (44.8% at least one) and more are called
+  complete and clean by CheckM2 (71.6%), largely because they are dominated by well-studied phyla:
+  <i>Pseudomonadota</i>, <i>Bacillota</i> and <i>Actinomycetota</i> make up 83% of the held-out genomes we could place in a
+  phylum, against 64% of the representatives.</p>
+
+  <figure id="fig-dist" class="l-wide">
+    <div class="r-fig-ctl">
+      <span class="grp">Genomes <span class="seg" role="radiogroup" aria-label="Genome set">
+        <label><input type="radio" name="dist-set" value="reps" checked>GTDB representatives</label>
+        <label><input type="radio" name="dist-set" value="post232">held out</label></span></span>
+    </div>
+    <div class="r-legend" id="dist-legend"></div>
+    <div id="dist-chart"></div>
+    <figcaption>How far from perfect closed genomes score. Each line is the share of genomes whose error exceeds the
+    value on the x-axis, for CheckM2's completeness shortfall (100 − completeness) and contamination, and for GTDB-Tk
+    markers missing, present in several copies, and lost to the alignment (missing or in differing copies), as a
+    percentage of the domain's marker set. A perfect tool would draw every line at 0. Hover for values.</figcaption>
+    <details class="r-table" id="dist-table"></details>
+  </figure>
+
+  <h2 id="markers">A few markers cause most of the trouble</h2>
+  <p>The marker errors are not spread evenly (<a data-fig="fig-markers"></a>). Of the 120 bacterial markers, 51
+  are missing from fewer than 1% of closed representatives, and of the 53 archaeal markers, 32 are. One marker,
+  TIGR00382 (ClpX, the ATP-binding subunit of the Clp protease), is found in more than one copy in 54.3% of closed
+  bacterial representatives and 60.0% of the held-out genomes. The next most often duplicated, cysteinyl-tRNA
+  synthetase (<i>cysS</i>, 12.6%) and DNA gyrase B (<i>gyrB</i>, 10.5%), trail far behind. We did not check whether
+  the extra ClpX hits are true second copies or other ATPases that the model also matches.</p>
+  <p>Among bacterial markers, the ones most often missing are not ribosomal proteins but accessory genes: the RimP
+  N-terminal domain (PF02576, missing from 14.8%), the DNA repair proteins RadA (12.6%) and RecN (11.6%),
+  IMP dehydrogenase (10.8%) and the GTPase TypA (10.6%). In archaea one marker stands apart: TIGR01171, a ribosomal
+  protein uL2 model built from bacteria (its TIGRFAM name is <code>rplB_bact</code>), is missing from 64.8% of
+  closed archaeal representatives and 81.2% of the 69 held-out archaea. uL2 is a universal ribosomal protein, so
+  these genomes almost certainly encode it; the model does not find it. The archaeal ribosomal proteins uL14 (15.7%), uS13 (14.6%) and uS9 (12.7%) follow.</p>
+
+  <figure id="fig-markers" class="l-wide">
+    <div class="r-fig-ctl">
+      <span class="grp">Genomes <span class="seg" role="radiogroup" aria-label="Genome set">
+        <label><input type="radio" name="mk-set" value="reps" checked>GTDB representatives</label>
+        <label><input type="radio" name="mk-set" value="post232">held out</label></span></span>
+      <span class="grp">Markers <span class="seg" role="radiogroup" aria-label="Marker set">
+        <label><input type="radio" name="mk-ms" value="bac120" checked>bac120</label>
+        <label><input type="radio" name="mk-ms" value="ar53">ar53</label></span></span>
+      <span class="grp">Rank by <span class="seg" role="radiogroup" aria-label="Rank markers by">
+        <label><input type="radio" name="mk-sort" value="pct_missing" checked>missing</label>
+        <label><input type="radio" name="mk-sort" value="pct_multi">several copies</label></span></span>
+    </div>
+    <div class="r-legend" id="mk-legend"></div>
+    <div id="mk-chart"></div>
+    <figcaption>The 20 markers most often missing, or most often found in several copies, in closed genomes. Bars
+    give the percentage of genomes of that domain with the error. Hover a bar for the marker's identifier and
+    description; the table lists every marker.</figcaption>
+    <details class="r-table" id="mk-table"></details>
+  </figure>
+
+  <h2 id="lineages">The two tools fail in different lineages</h2>
+  <p>Grouping the representatives by phylum shows where each tool goes wrong, and they rarely agree
+  (<a data-fig="fig-phyla"></a>). Missing markers concentrate in lineages with small, reduced genomes. Closed
+  <i>Patescibacteriota</i> (candidate phyla radiation) genomes lack 24.7% of the bac120 markers on average, about
+  30 of 120; <i>Bacillota_I</i> lack 17.5% and <i>Chlamydiota</i> 11.4%. These organisms really do lack many of
+  these genes <cite data-ref="brown2015,mccutcheon2012"></cite>, and CheckM2 seems to have learned that: it puts the
+  same <i>Patescibacteriota</i> genomes at 97.7% complete on average, <i>Bacillota_I</i> at 96.7% and
+  <i>Chlamydiota</i> at 98.9%. Across all genomes, the share of markers missing and CheckM2's completeness
+  shortfall agree only loosely (Spearman ρ = 0.51 for the representatives, 0.43 held out).</p>
+  <p>CheckM2's contamination errors fall elsewhere. The phyla with the highest mean contamination are
+  <i>Latescibacterota</i> (6.5%, with 23 of 35 genomes above 5%), <i>Myxococcota_A</i> (4.6%) and
+  <i>Poribacteria</i> (3.1%), whose marker sets are close to complete. <i>Myxococcota</i>, with large genomes,
+  have almost no missing markers (0.15%) but the most duplicated ones (9.6% of markers per genome).</p>
+  <aside class="r-side">Phylum names are GTDB's. Held-out genomes have no GTDB lineage; we gave them one from their
+  NCBI names (see Methods), and 318 could not be placed in a phylum.</aside>
+
+  <figure id="fig-phyla" class="l-wide">
+    <div class="r-fig-ctl">
+      <span class="grp">Genomes <span class="seg" role="radiogroup" aria-label="Genome set">
+        <label><input type="radio" name="ph-set" value="reps" checked>GTDB representatives</label>
+        <label><input type="radio" name="ph-set" value="post232">held out</label></span></span>
+      <span class="grp">x <span class="seg" role="radiogroup" aria-label="x axis">
+        <label><input type="radio" name="ph-x" value="miss_pct" checked>markers missing</label>
+        <label><input type="radio" name="ph-x" value="multi_pct">several copies</label>
+        <label><input type="radio" name="ph-x" value="lost_pct">lost to alignment</label></span></span>
+      <span class="grp">y <span class="seg" role="radiogroup" aria-label="y axis">
+        <label><input type="radio" name="ph-y" value="deficit" checked>completeness shortfall</label>
+        <label><input type="radio" name="ph-y" value="cont">contamination</label></span></span>
+    </div>
+    <div class="r-legend" id="ph-legend"></div>
+    <div id="ph-chart"></div>
+    <figcaption>Phyla with at least 10 closed genomes, placed by GTDB-Tk's mean marker error (x, % of the marker
+    set) and CheckM2's mean error (y, %). Dot area scales with the number of genomes. A phylum on the x-axis far from
+    the origin loses markers that CheckM2 does not penalise; one high on the y-axis is penalised by CheckM2 with its
+    markers intact. Hover for values.</figcaption>
+    <details class="r-table" id="ph-table"></details>
+  </figure>
+
+  <p>Which markers go missing depends on the lineage, and some are absent from whole phyla
+  (<a data-fig="fig-heat"></a>). The RimP N-terminal domain is missing from every closed <i>Planctomycetota</i>,
+  <i>Verrucomicrobiota</i>, <i>Chlamydiota</i>, <i>Chloroflexota</i> and <i>Patescibacteriota</i> genome, and RadA
+  from every <i>Verrucomicrobiota</i> genome and 97% of <i>Bacillota_I</i>. In these lineages the gene is either
+  absent or too divergent for its model to find; either way, no genome from them can have the full marker set.
+  Other markers, such as RecN, are missing from most genomes of a few phyla (<i>Patescibacteriota</i> 100%,
+  <i>Bacillota_I</i> 81%, <i>Campylobacterota</i> 79%) and rare elsewhere.</p>
+
+  <figure id="fig-heat" class="l-wide">
+    <div class="r-fig-ctl">
+      <span class="grp">Markers <span class="seg" role="radiogroup" aria-label="Marker set">
+        <label><input type="radio" name="ht-ms" value="bac120" checked>bac120</label>
+        <label><input type="radio" name="ht-ms" value="ar53">ar53</label></span></span>
+    </div>
+    <div class="heat-wrap"><div id="ht-chart"></div></div>
+    <div class="r-legend" id="ht-legend"></div>
+    <figcaption>Percentage of closed GTDB representatives in each phylum (rows; at least 20 genomes for bacteria,
+    10 for archaea) that lack each of the most often missing markers (columns: top 30 bac120, top 20 ar53). Rows are
+    ordered by mean missing markers, columns by how often the marker is missing overall. Hover a cell for values.</figcaption>
+    <details class="r-table" id="ht-table"></details>
+  </figure>
+
+  <h2 id="checkm2-models">CheckM2's general model accounts for most of its errors</h2>
+  <p>CheckM2 has two models: a specific neural network for genomes close to its training set and a general
+  gradient-boosting model for the rest, and it picks one per genome <cite data-ref="chklovski2023"></cite>. It used
+  the general model for 2,371 of the representatives (22%) and 557 of the held-out genomes (12%). The choice of model
+  explains most of CheckM2's errors (<a data-fig="fig-model"></a>). With the specific model, 3.3% of representatives
+  fall below 95% completeness and 7.1% exceed 2% contamination; with the general model, 15.9% and 28.2%. The phyla
+  CheckM2 penalised for contamination are the ones it sends to the general model: 100% of <i>Latescibacterota</i>,
+  91% of <i>Myxococcota_A</i>, 92% of <i>Chloroflexota</i>.</p>
+  <p>The held-out genomes behave like the representatives within each model: 3.5% below 95% completeness with the
+  specific model and 17.2% with the general one. We see no sign that CheckM2 does better on genomes it may have been
+  trained on. Genomes routed to the general model also lose more markers from the GTDB-Tk alignment, so these are
+  lineages both tools find hard, even though they disagree about which genes are absent.</p>
+
+  <figure id="fig-model" class="l-wide">
+    <div class="r-legend" id="md-legend"></div>
+    <div id="md-chart"></div>
+    <figcaption>Share of closed genomes past four error thresholds, by genome set and the CheckM2 model used. The
+    general model (red) is used for genomes CheckM2 judges distant from its training data. Hover for counts.</figcaption>
+    <details class="r-table" id="md-table"></details>
+  </figure>
+
+  <h2 id="alignment">GTDB-Tk drops duplicated markers from the tree</h2>
+  <p>GTDB-Tk's alignment keeps a marker found once, or found in several identical copies, and leaves the columns of
+  a marker found in differing copies empty. Across the 10,194 bacterial representatives in the alignment, the
+  fraction of each genome's alignment row that is filled tracks the fraction of markers found once or in identical
+  copies almost exactly (Pearson <i>r</i> = 0.978; 0.977 for the held-out genomes). For placement in the tree, a
+  duplicated marker counts the same as a missing one. Counting both, 26.4% of closed representatives lose more than
+  5% of their markers from the alignment and 10.1% lose more than 10%.</p>
+  <p>GTDB-Tk drops a genome from the alignment when less than 10% of its row is filled. That happened to one
+  representative and four held-out genomes (<a href="#tbl-filtered">table below</a>). Four of the five lack nearly
+  every marker, and CheckM2 agrees that they are far from complete. One of them is 335 kb long, which is too small for
+  a free-living <i>Pseudomonas</i> genome. The fifth, a 7.7 Mb <i>Coraliomargarita</i> assembly, has 111 of 120
+  markers in two or more differing copies and a CheckM2 contamination of 79%: it is closed, yet appears to hold two
+  genomes. These are errors in the deposited assemblies, which both tools caught, rather than errors of the tools.</p>
+
+  <div class="tbl-wrap" id="tbl-filtered">
+  <table class="r-plain">
+    <thead><tr><th>Genome</th><th>Organism (NCBI)</th><th>Set</th><th>Size</th><th>Markers missing / differing copies</th><th>Alignment filled</th><th>CheckM2 completeness / contamination</th></tr></thead>
+    <tbody>
+      <tr><td>GCF_002158865.1</td><td><i>Comamonas serinivorans</i></td><td>representative</td><td class="n">4.52 Mb</td><td class="n">116 / 0</td><td class="n">1.8%</td><td class="n">75.2% / 9.8%</td></tr>
+      <tr><td>GCA_054209055.1</td><td><i>Coraliomargarita</i> sp. W4R53</td><td>held out</td><td class="n">7.74 Mb</td><td class="n">1 / 111</td><td class="n">7.1%</td><td class="n">100% / 79.2%</td></tr>
+      <tr><td>GCA_059696275.1</td><td><i>Burkholderia</i> sp. SJ1</td><td>held out</td><td class="n">3.23 Mb</td><td class="n">116 / 0</td><td class="n">3.8%</td><td class="n">41.2% / 0.2%</td></tr>
+      <tr><td>GCA_057501655.1</td><td><i>Cutibacterium granulosum</i></td><td>held out</td><td class="n">2.20 Mb</td><td class="n">118 / 0</td><td class="n">1.2%</td><td class="n">28.6% / 1.4%</td></tr>
+      <tr><td>GCA_982345125.1</td><td><i>Pseudomonas putida</i> UWC1</td><td>held out</td><td class="n">0.33 Mb</td><td class="n">119 / 0</td><td class="n">1.3%</td><td class="n">5.0% / 0.0%</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2 id="discussion">Discussion</h2>
+  <p>On closed genomes, GTDB-Tk's markers and CheckM2 fail in different ways and mostly in different lineages. The
+  marker set breaks on reduced genomes, which lack accessory genes such as RadA and RecN; on whole phyla in which
+  a marker is absent or too divergent for its model, such as the RimP domain across <i>Planctomycetota</i>,
+  <i>Verrucomicrobiota</i>, <i>Chlamydiota</i> and <i>Chloroflexota</i>; and on a few specific models: ClpX, which is found in several copies in more than half of all closed bacterial genomes,
+  and the bacterial uL2 model in the archaeal set, which misses uL2 in most archaea. CheckM2 copes with reduced
+  genomes, presumably because it scores many genes rather than a fixed list and has seen such genomes in training,
+  but its general model, used for lineages far from its training data, overstates contamination and understates
+  completeness several times as often as its specific model.</p>
+  <p>For anyone reading quality scores, this gives two practical cautions. A CheckM2 contamination of a few percent,
+  in a genome scored with the general model, says less than the same number from the specific model; the model used
+  is in CheckM2's output and is worth reporting. And a marker count well short of 120 in a reduced-genome lineage
+  can belong to a complete genome, while for tree placement a duplicated marker costs as much as a missing one.</p>
+  <p><b>Limitations.</b> "Closed" rests on the topology submitters gave NCBI, and a circular sequence can still be
+  wrong: the five genomes in the table above are deposited as complete genomes, and closed assemblies with
+  uncorrected insertion and deletion errors break genes and lower coding density. The 246 representatives with
+  coding density below 0.80 lack more than five markers 54.1% of the time, against 12–20% for the rest, which
+  suggests some of what we count as tool error is genome error. The representatives are GTDB's choice of one genome
+  per species and lean toward cultured, well-studied phyla, and the held-out set leans further (one genome per
+  species, the fewest contigs first). We do not know which representatives were in CheckM2's training data. The
+  held-out genomes' phyla come from matching NCBI names to GTDB, not from GTDB-Tk classification, and 318 of them
+  have no phylum. We did not test damaged or contaminated genomes; this is the best case those tests start from.</p>
+
+  <h2 id="methods">Methods</h2>
+  <p><b>GTDB representatives.</b> From the R232 metadata (<code>bac120_metadata_r232.tsv.gz</code>,
+  <code>ar53_metadata_r232.tsv.gz</code>) we took the 12,691 species representatives whose NCBI assembly level is
+  "Complete Genome", and read every sequence header from the R232 representative genome files. NCBI E-utilities
+  esummary (<code>db=nuccore</code>) gave each sequence's topology. In 10,737 genomes the largest sequence is
+  circular (1,884 linear, 70 with no topology given); 10,525 have only circular sequences.</p>
+  <p><b>Held-out genomes.</b> The NCBI Datasets API v2 listed 25,986 GenBank bacterial and archaeal assemblies at
+  complete-genome level first released between 5 September 2025 and 21 November 2026 (queried 24 November 2026). We
+  kept one per species (NCBI's CheckM species taxon, else the organism's taxon), preferring the fewest contigs:
+  5,294 genomes. Topology was assigned the same way; esummary returned records for 6,296 of their 8,584 sequences,
+  and 4,744 genomes have a circular largest sequence (506 linear, 44 with no topology given or no record).</p>
+  <p><b>Tools.</b> CheckM2 1.1.0 (<code>predict</code>, DIAMOND database <code>uniref100.KO.1</code>) and GTDB-Tk
+  2.8.0 with R232 reference data (<code>identify</code>, then <code>align</code> with default settings, including a
+  10% minimum filled alignment) ran on the unmodified genome files. Representatives' file names carried a
+  <code>q_</code> prefix, because GTDB-Tk refuses input genomes named like its reference genomes. Each genome was
+  scored against its own domain's marker set: from its GTDB lineage for representatives; for held-out genomes, from
+  a GTDB lineage assigned through its NCBI species name, or failing that the first word of its name as an NCBI
+  genus, family, order, class or phylum, taking the deepest GTDB rank shared by at least 90% of GTDB genomes with that
+  NCBI name. 272 held-out genomes matched nothing and took the marker set in which fewer markers were missing.
+  Counts of markers in several copies include those in identical copies; "lost to the alignment" counts missing
+  markers and markers in differing copies.</p>
+  <p>The scripts, per-genome results and the code that writes this report's data are at
+  <a href="https://github.com/Cryomics-Lab/reports-closed-genome-markers">github.com/Cryomics-Lab/reports-closed-genome-markers</a>
+  (commit linked above).</p>
+</article>
+
+<div class="r-appendix">
+  <div id="r-footnotes"></div>
+  <div id="r-references"></div>
+<!-- r:cite -->
+<h3>Citation</h3><p>R. Eric Collins (2026). Where marker genes and CheckM2 go wrong on closed genomes. <em>Cryomics Lab Reports</em>. <a href="https://cryomics.org/reports/closed-genome-markers/">https://cryomics.org/reports/closed-genome-markers/</a></p><pre>@article{collins2026closed,
+  author = {R. Eric Collins},
+  title = {Where marker genes and CheckM2 go wrong on closed genomes},
+  journal = {Cryomics Lab Reports},
+  year = {2026},
+  url = {https://cryomics.org/reports/closed-genome-markers/}
+}</pre>
+<p>Reports are released under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; code under the licence of its repository.</p>
+<!-- /r:cite -->
+</div>
+</main>
+
+<script type="application/json" id="r-refs">
+{
+  "chaumeil2022": {
+    "authors": ["Chaumeil PA", "Mussig AJ", "Hugenholtz P", "Parks DH"],
+    "title": "GTDB-Tk v2: memory friendly classification with the genome taxonomy database",
+    "venue": "Bioinformatics", "year": 2022, "doi": "10.1093/bioinformatics/btac672"
+  },
+  "parks2022": {
+    "authors": ["Parks DH", "Chuvochina M", "Rinke C", "Mussig AJ", "Chaumeil PA", "Hugenholtz P"],
+    "title": "GTDB: an ongoing census of bacterial and archaeal diversity through a phylogenetically consistent, rank normalized and complete genome-based taxonomy",
+    "venue": "Nucleic Acids Research", "year": 2022, "doi": "10.1093/nar/gkab776"
+  },
+  "parks2018": {
+    "authors": ["Parks DH", "Chuvochina M", "Waite DW", "Rinke C", "Skarshewski A", "Chaumeil PA", "Hugenholtz P"],
+    "title": "A standardized bacterial taxonomy based on genome phylogeny substantially revises the tree of life",
+    "venue": "Nature Biotechnology", "year": 2018, "doi": "10.1038/nbt.4229"
+  },
+  "rinke2021": {
+    "authors": ["Rinke C", "Chuvochina M", "Mussig AJ", "Chaumeil PA", "Davín AA", "Waite DW", "Whitman WB", "Parks DH", "Hugenholtz P"],
+    "title": "A standardized archaeal taxonomy for the Genome Taxonomy Database",
+    "venue": "Nature Microbiology", "year": 2021, "doi": "10.1038/s41564-021-00918-8"
+  },
+  "chklovski2023": {
+    "authors": ["Chklovski A", "Parks DH", "Woodcroft BJ", "Tyson GW"],
+    "title": "CheckM2: a rapid, scalable and accurate tool for assessing microbial genome quality using machine learning",
+    "venue": "Nature Methods", "year": 2023, "doi": "10.1038/s41592-023-01940-w"
+  },
+  "bowers2017": {
+    "authors": ["Bowers RM", "Kyrpides NC", "Stepanauskas R", "Harmon-Smith M", "Doud D"],
+    "title": "Minimum information about a single amplified genome (MISAG) and a metagenome-assembled genome (MIMAG) of bacteria and archaea",
+    "venue": "Nature Biotechnology", "year": 2017, "doi": "10.1038/nbt.3893"
+  },
+  "brown2015": {
+    "authors": ["Brown CT", "Hug LA", "Thomas BC", "Sharon I", "Castelle CJ", "Singh A"],
+    "title": "Unusual biology across a group comprising more than 15% of domain Bacteria",
+    "venue": "Nature", "year": 2015, "doi": "10.1038/nature14486"
+  },
+  "mccutcheon2012": {
+    "authors": ["McCutcheon JP", "Moran NA"],
+    "title": "Extreme genome reduction in symbiotic bacteria",
+    "venue": "Nature Reviews Microbiology", "year": 2012, "doi": "10.1038/nrmicro2670"
+  }
+}
+</script>
+<!-- r:foot -->
+<footer><div class="foot-in">
+  <div>© 2026 R. Eric Collins · Winnipeg, Manitoba</div>
+  <div>
+    <a href="https://scholar.google.com/citations?user=St9qTsMAAAAJ&hl=en">Scholar</a> ·
+    <a href="https://github.com/rec3141">GitHub</a> ·
+    <a href="https://orcid.org/0000-0002-5858-2395">ORCID</a> ·
+    <a href="https://bsky.app/profile/eric.cryomics.org">Bluesky</a> ·
+    <a href="https://bsky.app/profile/lab.cryomics.org">Lab Bluesky</a> ·
+    <a href="https://x.com/rec3141">X</a> ·
+    <a href="/photos/">Photos</a>
+    &nbsp; <button class="themed" onclick="tt()">theme</button>
+  </div>
+</div></footer>
+<script>
+function tt(){var r=document.documentElement,c=r.getAttribute('data-theme');
+var n=c==='dark'?'light':(c==='light'?'dark':(matchMedia('(prefers-color-scheme: dark)').matches?'light':'dark'));
+r.setAttribute('data-theme',n);try{localStorage.setItem('theme',n)}catch(e){}}
+(function(){try{var t=localStorage.getItem('theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}})();
+</script>
+<script src="/assets/js/report.js?v=20261204d"></script>
+<!-- /r:foot -->
+<script>
+/* Figures: plain SVG. Fixed colour slots: measures 0-4 (completeness shortfall, contamination, missing,
+   several copies, lost to alignment); domains 5-6 (Bacteria, Archaea); CheckM2 general model 7, specific = axis grey. */
+(function () {
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const radio = name => document.querySelector(`input[name="${name}"]:checked`).value;
+  const onRadio = (name, fn) => document.querySelectorAll(`input[name="${name}"]`).forEach(i => i.addEventListener("change", fn));
+  const SET = { reps: "GTDB representatives", post232: "held out" };
+  const MEAS = [
+    { k: "deficit", label: "completeness shortfall (CheckM2)", slot: 0 },
+    { k: "cont", label: "contamination (CheckM2)", slot: 1 },
+    { k: "miss_pct", label: "markers missing", slot: 2 },
+    { k: "multi_pct", label: "markers in several copies", slot: 3 },
+    { k: "lost_pct", label: "markers lost to alignment", slot: 4 }];
+  const fmt1 = v => (+v).toFixed(1);
+  const ticks = (max, n) => { const step = [1, 2, 2.5, 5, 10, 20, 25, 50, 100].find(s => max / s <= n) || 100;
+    return Array.from({ length: Math.floor(max / step) + 1 }, (_, i) => +(i * step).toFixed(2)); };
+  const legend = (el, items) => { el.innerHTML = items.map(i => `<span><i style="background:${i.c}"></i>${esc(i.label)}</span>`).join(""); };
+
+  Promise.all(["dist", "markers", "phyla", "heat", "summary"].map(f => Report.csv(`data/${f}.csv`))).then(([dist, markers, phyla, heat, summary]) => {
+
+    /* ---- Figure: exceedance curves ---- */
+    (function () {
+      const el = $("#dist-chart"), tip = Report.tip(el);
+      function draw() {
+        const set = radio("dist-set"), W = el.clientWidth || 640, H = 320, m = { l: 46, r: 16, t: 10, b: 40 };
+        const sx = x => m.l + x / 20 * (W - m.l - m.r), sy = y => H - m.b - y / 100 * (H - m.t - m.b);
+        const rows = dist.filter(r => r.set === set);
+        let s = `<svg width="${W}" height="${H}" role="img" aria-label="Share of closed genomes whose error exceeds each value, for five error measures">`;
+        s += '<g class="grid">' + [0, 25, 50, 75, 100].map(y => `<line x1="${m.l}" x2="${W - m.r}" y1="${sy(y)}" y2="${sy(y)}"/><text x="${m.l - 8}" y="${sy(y) + 4}" text-anchor="end">${y}%</text>`).join("") + "</g>";
+        s += '<g class="axis">' + [0, 5, 10, 15, 20].map(x => `<text x="${sx(x)}" y="${H - m.b + 18}" text-anchor="middle">${x}</text>`).join("") +
+          `<line x1="${m.l}" x2="${W - m.r}" y1="${H - m.b}" y2="${H - m.b}"/><text x="${(m.l + W - m.r) / 2}" y="${H - 4}" text-anchor="middle">error greater than (%)</text></g>`;
+        for (const me of MEAS) {
+          const pts = rows.filter(r => r.measure === me.k);
+          s += `<path d="${pts.map((r, i) => (i ? "L" : "M") + sx(r.x).toFixed(1) + "," + sy(r.share).toFixed(1)).join("")}" fill="none" stroke="${Report.color(me.slot)}" stroke-width="2"/>`;
+        }
+        s += `<line id="dist-x" y1="${m.t}" y2="${H - m.b}" stroke="var(--axis)" stroke-dasharray="3 3" visibility="hidden"/>`;
+        s += `<rect x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent" id="dist-hit"/></svg>`;
+        el.innerHTML = s;
+        const hit = el.querySelector("#dist-hit"), cross = el.querySelector("#dist-x");
+        hit.addEventListener("mousemove", ev => {
+          const r = el.getBoundingClientRect(), px = ev.clientX - r.left;
+          const x = Math.max(0, Math.min(20, Math.round((px - m.l) / (W - m.l - m.r) * 80) / 4));
+          cross.setAttribute("x1", sx(x)); cross.setAttribute("x2", sx(x)); cross.setAttribute("visibility", "visible");
+          tip.show(`<b>error &gt; ${x}%</b><br>` + MEAS.map(me => { const p = rows.find(r => r.measure === me.k && r.x === x);
+            return `${esc(me.label)}: ${fmt1(p.share)}% of genomes`; }).join("<br>"), sx(x), ev.clientY - r.top);
+        });
+        hit.addEventListener("mouseleave", () => { tip.hide(); cross.setAttribute("visibility", "hidden"); });
+        legend($("#dist-legend"), MEAS.map(me => ({ c: Report.color(me.slot), label: me.label })));
+        const xs = [0, 1, 2, 5, 10, 20];
+        Report.table($("#dist-table"), [{ key: "x", label: "error greater than (%)" }].concat(MEAS.map(me => ({ key: me.k, label: me.label + " (% of genomes)", fmt: fmt1 }))),
+          xs.map(x => Object.fromEntries([["x", x]].concat(MEAS.map(me => [me.k, rows.find(r => r.measure === me.k && r.x === x).share])))));
+      }
+      onRadio("dist-set", draw); Report.onTheme(draw); addEventListener("resize", draw); draw();
+    })();
+
+    /* ---- Figure: per-marker bars ---- */
+    (function () {
+      const el = $("#mk-chart"), tip = Report.tip(el);
+      const S = [{ k: "pct_missing", label: "missing", slot: 2 }, { k: "pct_multi", label: "several copies", slot: 3 }];
+      function draw() {
+        const set = radio("mk-set"), ms = radio("mk-ms"), key = radio("mk-sort");
+        const all = markers.filter(r => r.set === set && r.marker_set === ms);
+        const rows = all.slice().sort((a, b) => b[key] - a[key]).slice(0, 20);
+        const W = el.clientWidth || 640, lw = Math.min(190, W * 0.34), m = { l: lw, r: 50, t: 6, b: 34 }, bh = 9, gap = 2, rowH = 2 * bh + gap + 8;
+        const H = m.t + m.b + rows.length * rowH, max = Math.max(10, Math.ceil(Math.max(...rows.map(r => Math.max(r.pct_missing, r.pct_multi))) / 10) * 10);
+        const sx = v => m.l + v / max * (W - m.l - m.r);
+        let s = `<svg width="${W}" height="${H}" role="img" aria-label="Percentage of closed genomes missing each marker or carrying several copies">`;
+        s += '<g class="grid">' + ticks(max, 5).map(v => `<line x1="${sx(v)}" x2="${sx(v)}" y1="${m.t}" y2="${H - m.b}"/><text x="${sx(v)}" y="${H - m.b + 16}" text-anchor="middle">${v}%</text>`).join("") + "</g>";
+        rows.forEach((r, i) => {
+          const y = m.t + i * rowH;
+          const fit = Math.floor((lw - 12) / 6.2), name = r.name.length > fit ? r.name.slice(0, fit - 1) + "…" : r.name;
+          s += `<text x="${m.l - 8}" y="${y + bh + 4}" text-anchor="end" style="fill:var(--ink)">${esc(name)}</text>`;
+          S.forEach((se, j) => {
+            const yy = y + j * (bh + gap), v = r[se.k];
+            s += `<rect x="${m.l}" y="${yy}" width="${Math.max(0.5, sx(v) - m.l)}" height="${bh}" fill="${Report.color(se.slot)}"/>`;
+            if (se.k === key) s += `<text x="${sx(v) + 4}" y="${yy + bh - 1}" style="fill:var(--ink-soft);font-size:12px">${fmt1(v)}</text>`;
+          });
+          s += `<rect class="hit" data-i="${i}" x="0" y="${y - 3}" width="${W}" height="${rowH}" fill="transparent"/>`;
+        });
+        s += `<line x1="${m.l}" x2="${m.l}" y1="${m.t}" y2="${H - m.b}" stroke="var(--axis)"/></svg>`;
+        el.innerHTML = s;
+        el.querySelectorAll(".hit").forEach(h => {
+          h.addEventListener("mousemove", ev => { const r = rows[+h.dataset.i], b = el.getBoundingClientRect();
+            tip.show(`<b>${esc(r.marker)}</b> ${esc(r.description)}<br>missing: ${fmt1(r.pct_missing)}%<br>several copies: ${fmt1(r.pct_multi)}%<br>of ${r.genomes.toLocaleString()} genomes`, ev.clientX - b.left, ev.clientY - b.top); });
+          h.addEventListener("mouseleave", () => tip.hide());
+        });
+        legend($("#mk-legend"), S.map(se => ({ c: Report.color(se.slot), label: se.label })));
+        Report.table($("#mk-table"), [{ key: "marker" }, { key: "description" }, { key: "pct_missing", label: "missing (%)", fmt: fmt1 }, { key: "pct_multi", label: "several copies (%)", fmt: fmt1 }],
+          all.slice().sort((a, b) => b[key] - a[key]));
+      }
+      ["mk-set", "mk-ms", "mk-sort"].forEach(n => onRadio(n, draw)); Report.onTheme(draw); addEventListener("resize", draw); draw();
+    })();
+
+    /* ---- Figure: phylum scatter ---- */
+    (function () {
+      const el = $("#ph-chart"), tip = Report.tip(el);
+      const DOM = { Bacteria: 5, Archaea: 6 };
+      const XL = { miss_pct: "markers missing (% of set)", multi_pct: "markers in several copies (% of set)", lost_pct: "markers lost to alignment (% of set)" };
+      const YL = { deficit: "CheckM2 completeness shortfall (%)", cont: "CheckM2 contamination (%)" };
+      function draw() {
+        const set = radio("ph-set"), xk = radio("ph-x"), yk = radio("ph-y");
+        const rows = phyla.filter(r => r.set === set);
+        const W = el.clientWidth || 640, H = 380, m = { l: 50, r: 20, t: 12, b: 44 };
+        const xmax = Math.ceil(Math.max(...rows.map(r => r[xk])) / 5) * 5 || 5, ymax = Math.ceil(Math.max(...rows.map(r => r[yk])));
+        const sx = v => m.l + v / xmax * (W - m.l - m.r), sy = v => H - m.b - v / ymax * (H - m.t - m.b);
+        const nmax = Math.max(...rows.map(r => r.n)), rad = n => 4 + 14 * Math.sqrt(n / nmax);
+        let s = `<svg width="${W}" height="${H}" role="img" aria-label="Phyla placed by mean GTDB-Tk marker error and mean CheckM2 error">`;
+        s += '<g class="grid">' + ticks(ymax, 6).map(v => `<line x1="${m.l}" x2="${W - m.r}" y1="${sy(v)}" y2="${sy(v)}"/><text x="${m.l - 8}" y="${sy(v) + 4}" text-anchor="end">${v}</text>`).join("") +
+          ticks(xmax, 6).map(v => `<line x1="${sx(v)}" x2="${sx(v)}" y1="${m.t}" y2="${H - m.b}"/><text x="${sx(v)}" y="${H - m.b + 16}" text-anchor="middle">${v}</text>`).join("") + "</g>";
+        s += `<g class="axis"><text x="${(m.l + W - m.r) / 2}" y="${H - 6}" text-anchor="middle">${XL[xk]}</text>` +
+          `<text transform="translate(12,${(m.t + H - m.b) / 2}) rotate(-90)" text-anchor="middle">${YL[yk]}</text></g>`;
+        const sorted = rows.slice().sort((a, b) => b.n - a.n);
+        sorted.forEach(r => { s += `<circle cx="${sx(r[xk])}" cy="${sy(r[yk])}" r="${rad(r.n)}" fill="${Report.color(DOM[r.domain])}" fill-opacity="0.55" stroke="${Report.color(DOM[r.domain])}" stroke-width="1"/>`; });
+        // label the phyla furthest out on either axis
+        const far = rows.slice().sort((a, b) => (b[xk] / xmax + b[yk] / ymax) - (a[xk] / xmax + a[yk] / ymax)).slice(0, 7);
+        const boxes = [];                                   // skip a label that would overlap one already placed
+        far.forEach(r => { const x = sx(r[xk]), right = x < W - 140, w = 7 * r.phylum.length, y = sy(r[yk]) + 4;
+          const x0 = right ? x + rad(r.n) + 3 : x - rad(r.n) - 3 - w;
+          if (boxes.some(b => x0 < b[0] + b[2] && b[0] < x0 + w && Math.abs(b[1] - y) < 12)) return;
+          boxes.push([x0, y, w]);
+          s += `<text x="${right ? x0 : x0 + w}" y="${y}" text-anchor="${right ? "start" : "end"}" style="fill:var(--ink-soft);font-size:12px;font-style:italic">${esc(r.phylum)}</text>`; });
+        sorted.forEach((r, i) => { s += `<circle class="hit" data-i="${i}" cx="${sx(r[xk])}" cy="${sy(r[yk])}" r="${Math.max(9, rad(r.n))}" fill="transparent"/>`; });
+        s += "</svg>"; el.innerHTML = s;
+        el.querySelectorAll(".hit").forEach(h => {
+          h.addEventListener("mousemove", ev => { const r = sorted[+h.dataset.i], b = el.getBoundingClientRect();
+            tip.show(`<b><i>${esc(r.phylum)}</i></b> (${r.domain}, ${r.n} genomes)<br>markers missing ${fmt1(r.miss_pct)}%, several copies ${fmt1(r.multi_pct)}%, lost ${fmt1(r.lost_pct)}%<br>CheckM2 completeness ${fmt1(100 - r.deficit)}%, contamination ${fmt1(r.cont)}%<br>general model used for ${fmt1(r.general)}%`, ev.clientX - b.left, ev.clientY - b.top); });
+          h.addEventListener("mouseleave", () => tip.hide());
+        });
+        legend($("#ph-legend"), Object.entries(DOM).map(([k, v]) => ({ c: Report.color(v), label: k })));
+        Report.table($("#ph-table"), [{ key: "phylum" }, { key: "domain" }, { key: "n", label: "genomes" },
+          { key: "miss_pct", label: "markers missing (%)", fmt: fmt1 }, { key: "multi_pct", label: "several copies (%)", fmt: fmt1 }, { key: "lost_pct", label: "lost to alignment (%)", fmt: fmt1 },
+          { key: "deficit", label: "completeness shortfall (%)", fmt: fmt1 }, { key: "cont", label: "contamination (%)", fmt: fmt1 }, { key: "general", label: "general model (% of genomes)", fmt: fmt1 }], sorted);
+      }
+      ["ph-set", "ph-x", "ph-y"].forEach(n => onRadio(n, draw)); Report.onTheme(draw); addEventListener("resize", draw); draw();
+    })();
+
+    /* ---- Figure: heat map ---- */
+    (function () {
+      const el = $("#ht-chart"), tip = Report.tip(el);
+      const hex = h => { h = h.replace("#", ""); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
+      function draw() {
+        const ms = radio("ht-ms"), rows = heat.filter(r => r.marker_set === ms);
+        const mk = [...new Set(rows.map(r => r.marker))];   // already ordered by overall missing
+        const names = Object.fromEntries(rows.map(r => [r.marker, r.name]));
+        const ph = [...new Set(rows.map(r => r.phylum))];
+        const mean = p => rows.filter(r => r.phylum === p).reduce((a, r) => a + r.pct_missing, 0) / mk.length;
+        ph.sort((a, b) => mean(b) - mean(a));
+        const cell = 18, lw = 150, th = 120, W = lw + mk.length * cell + 10, H = th + ph.length * cell + 6;
+        const lo = hex(Report.css("--seq-lo")), hi = hex(Report.css("--seq-hi"));
+        const col = v => { const t = Math.min(1, v / 100); return `rgb(${lo.map((c, i) => Math.round(c + (hi[i] - c) * t)).join(",")})`; };
+        const val = {}; rows.forEach(r => val[r.phylum + "|" + r.marker] = r);
+        let s = `<svg width="${W}" height="${H}" role="img" aria-label="Percentage of genomes in each phylum missing each marker">`;
+        mk.forEach((k, j) => { const nm = names[k].length > 18 ? names[k].slice(0, 17) + "…" : names[k];
+          s += `<text transform="translate(${lw + j * cell + cell / 2 + 4},${th - 6}) rotate(-60)" style="fill:var(--ink-soft);font-size:12px">${esc(nm)}</text>`; });
+        ph.forEach((p, i) => {
+          const n = val[p + "|" + mk[0]].n;
+          s += `<text x="${lw - 6}" y="${th + i * cell + cell / 2 + 4}" text-anchor="end" style="fill:var(--ink);font-size:12px"><tspan font-style="italic">${esc(p)}</tspan> (${n})</text>`;
+          mk.forEach((k, j) => { const r = val[p + "|" + k];
+            s += `<rect class="hit" data-k="${esc(p + "|" + k)}" x="${lw + j * cell}" y="${th + i * cell}" width="${cell - 1}" height="${cell - 1}" fill="${col(r.pct_missing)}"/>`; });
+        });
+        s += "</svg>"; el.innerHTML = s;
+        el.querySelectorAll(".hit").forEach(h => {
+          h.addEventListener("mousemove", ev => { const r = val[h.dataset.k], b = el.getBoundingClientRect();
+            tip.show(`<b><i>${esc(r.phylum)}</i></b> (${r.n} genomes)<br>${esc(r.marker)} ${esc(r.name)}<br>missing from ${fmt1(r.pct_missing)}%`, ev.clientX - b.left + el.parentNode.scrollLeft, ev.clientY - b.top); });
+          h.addEventListener("mouseleave", () => tip.hide());
+        });
+        $("#ht-legend").innerHTML = `<span><i style="background:${col(0)}"></i>0%</span><span><i style="background:${col(50)}"></i>50%</span><span><i style="background:${col(100)}"></i>100% of genomes missing the marker</span>`;
+        Report.table($("#ht-table"), [{ key: "phylum" }, { key: "n", label: "genomes" }, { key: "marker" }, { key: "name" }, { key: "pct_missing", label: "missing (%)", fmt: fmt1 }],
+          rows.filter(r => r.pct_missing > 0).sort((a, b) => b.pct_missing - a.pct_missing));
+      }
+      onRadio("ht-ms", draw); Report.onTheme(draw); draw();
+    })();
+
+    /* ---- Figure: CheckM2 model ---- */
+    (function () {
+      const el = $("#md-chart"), tip = Report.tip(el);
+      const P = [{ k: "compl_lt95", label: "completeness below 95%" }, { k: "cont_gt2", label: "contamination above 2%" },
+                 { k: "checkm2_clean", label: "complete and clean (≥ 99%, ≤ 1%)" }, { k: "lost_gt10pct", label: "over 10% of markers lost to alignment" }];
+      const G = [["reps", "specific"], ["reps", "general"], ["post232", "specific"], ["post232", "general"]];
+      function draw() {
+        const W = el.clientWidth || 640, cols = W < 560 ? 1 : 2, pw = W / cols, bh = 14, gap = 6, ph = 34 + 4 * (bh + gap) + 24;
+        const H = Math.ceil(P.length / cols) * ph, lw = 160, SH = { reps: "representatives", post232: "held out" };
+        const colr = model => model === "general" ? Report.color(7) : Report.css("--axis");
+        let s = `<svg width="${W}" height="${H}" role="img" aria-label="Share of closed genomes past four error thresholds by CheckM2 model">`;
+        const hits = [];
+        P.forEach((p, pi) => {
+          const ox = (pi % cols) * pw, oy = Math.floor(pi / cols) * ph, max = 100, sx = v => ox + lw + v / max * (pw - lw - 50);
+          s += `<text x="${ox + 4}" y="${oy + 18}" style="fill:var(--ink);font-weight:600;font-size:13px">${esc(p.label)}</text>`;
+          G.forEach(([set, model], gi) => {
+            const r = summary.find(x => x.set === set && x.model === model), y = oy + 30 + gi * (bh + gap);
+            s += `<text x="${ox + lw - 6}" y="${y + bh - 3}" text-anchor="end" style="fill:var(--ink-soft);font-size:12px">${SH[set]}, ${model}</text>`;
+            s += `<rect x="${ox + lw}" y="${y}" width="${Math.max(0.5, sx(r[p.k]) - ox - lw)}" height="${bh}" fill="${colr(model)}"/>`;
+            s += `<text x="${sx(r[p.k]) + 4}" y="${y + bh - 3}" style="fill:var(--ink-soft);font-size:12px">${fmt1(r[p.k])}%</text>`;
+            hits.push({ x: ox, y: y - gap / 2, w: pw, h: bh + gap, html: `<b>${SET[set]}, ${model} model</b><br>${esc(p.label)}: ${fmt1(r[p.k])}% of ${r.n.toLocaleString()} genomes` });
+          });
+        });
+        hits.forEach((h, i) => { s += `<rect class="hit" data-i="${i}" x="${h.x}" y="${h.y}" width="${h.w}" height="${h.h}" fill="transparent"/>`; });
+        s += "</svg>"; el.innerHTML = s;
+        el.querySelectorAll(".hit").forEach(h => {
+          h.addEventListener("mousemove", ev => { const b = el.getBoundingClientRect(); tip.show(hits[+h.dataset.i].html, ev.clientX - b.left, ev.clientY - b.top); });
+          h.addEventListener("mouseleave", () => tip.hide());
+        });
+        legend($("#md-legend"), [{ c: Report.css("--axis"), label: "specific model" }, { c: Report.color(7), label: "general model" }]);
+        Report.table($("#md-table"), [{ key: "set", fmt: v => SET[v] }, { key: "model" }, { key: "n", label: "genomes" }].concat(P.map(p => ({ key: p.k, label: p.label + " (%)", fmt: fmt1 }))),
+          summary.filter(r => r.model !== "all"));
+      }
+      Report.onTheme(draw); addEventListener("resize", draw); draw();
+    })();
+  });
+})();
+</script>
+</body></html>
